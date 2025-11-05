@@ -672,6 +672,14 @@ def add_sale():
             connection.commit()
             cursor.close()
 
+            flash('Sale record added successfully!', 'success')
+        except Exception as e:
+            print(f"Database error: {e}")
+            flash('Error adding sale record', 'error')
+        finally:
+            release_db_connection(connection)
+    
+    return redirect(url_for('sales'))
 
 @app.route('/admin/database')
 @admin_required
@@ -706,15 +714,6 @@ def view_database():
             release_db_connection(connection)
     
     return render_template('database_viewer.html', tables_data=tables_data)
-
-            flash('Sale record added successfully!', 'success')
-        except Exception as e:
-            print(f"Database error: {e}")
-            flash('Error adding sale record', 'error')
-        finally:
-            release_db_connection(connection)
-    
-    return redirect(url_for('sales'))
 
 @app.route('/sales/delete/<int:id>', methods=['POST'])
 @admin_required
