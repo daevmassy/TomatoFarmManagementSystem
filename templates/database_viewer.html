@@ -1,0 +1,50 @@
+
+{% extends "base.html" %}
+
+{% block title %}Database Viewer - Admin{% endblock %}
+
+{% block content %}
+<h2>🗄️ Database Viewer</h2>
+
+<div class="help-intro">
+    <strong>Admin Database View:</strong> This page shows all database tables and their contents (limited to 100 rows per table).
+</div>
+
+{% for table_name, rows in tables_data.items() %}
+<div class="card">
+    <h3>📋 {{ table_name|title }} ({{ rows|length }} rows shown)</h3>
+    
+    {% if rows %}
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    {% for column in rows[0].keys() %}
+                    <th>{{ column }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    {% for value in row.values() %}
+                    <td>{{ value if value is not none else '—' }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: #888;">No data in this table</p>
+    {% endif %}
+</div>
+{% endfor %}
+
+{% if not tables_data %}
+<div class="card">
+    <p style="text-align: center;">No tables found in database</p>
+</div>
+{% endif %}
+
+{% endblock %}

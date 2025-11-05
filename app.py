@@ -671,6 +671,42 @@ def add_sale():
             
             connection.commit()
             cursor.close()
+
+
+@app.route('/admin/database')
+@admin_required
+def view_database():
+    connection = get_db_connection()
+    tables_data = {}
+    
+    if connection:
+        try:
+            cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
+            
+            # Get all table names
+            cursor.execute("""
+                SELECT table_name 
+                FROM information_schema.tables 
+                WHERE table_schema = 'public' 
+                ORDER BY table_name
+            """)
+            tables = cursor.fetchall()
+            
+            # Get data from each table
+            for table in tables:
+                table_name = table['table_name']
+                cursor.execute(f"SELECT * FROM {table_name} LIMIT 100")
+                tables_data[table_name] = cursor.fetchall()
+            
+            cursor.close()
+        except Exception as e:
+            print(f"Database viewer error: {e}")
+            flash('Error loading database data', 'error')
+        finally:
+            release_db_connection(connection)
+    
+    return render_template('database_viewer.html', tables_data=tables_data)
+
             flash('Sale record added successfully!', 'success')
         except Exception as e:
             print(f"Database error: {e}")
