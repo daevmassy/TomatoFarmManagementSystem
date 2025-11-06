@@ -294,7 +294,7 @@ def planting():
     connection = get_db_connection()
     plants = []
     page = request.args.get('page', 1, type=int)
-    per_page = 10
+    per_page = 5
     total_items = 0
     
     if connection:
@@ -383,7 +383,7 @@ def harvesting():
     harvests = []
     plants = []
     page = request.args.get('page', 1, type=int)
-    per_page = 10
+    per_page = 5
     total_items = 0
     
     if connection:
@@ -478,7 +478,7 @@ def inventory():
     connection = get_db_connection()
     items = []
     page = request.args.get('page', 1, type=int)
-    per_page = 10
+    per_page = 5
     total_items = 0
     
     if connection:
