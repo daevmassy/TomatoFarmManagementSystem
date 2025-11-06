@@ -96,8 +96,8 @@
 <h2 style="margin-top: 40px;">📅 Tasks by Employee</h2>
 
 {% for emp_num in range(1, 11) %}
-<div class="card" style="margin-bottom: 20px;">
-    <h3 style="color: #dc2626; margin-bottom: 15px;">👷 Employee {{ emp_num }}</h3>
+<div class="card" style="margin-bottom: 15px; padding: 15px;">
+    <h3 style="color: #dc2626; margin-bottom: 10px;">👷 Employee {{ emp_num }}</h3>
     
     {% set emp_tasks = tasks|selectattr('employee_number', 'equalto', emp_num)|list %}
     
