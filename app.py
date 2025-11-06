@@ -248,6 +248,8 @@ def index():
         'total_sales': 0
     }
     recent_activities = []
+    low_stock_items = []
+    plants_due_harvest = []
     
     if not connection:
         flash('Database not connected. Please create a PostgreSQL database in the Database tab.', 'error')
@@ -280,13 +282,38 @@ def index():
             """)
             recent_activities = cursor.fetchall()
             
+            # Get low stock items
+            cursor.execute("""
+                SELECT item_name, quantity, unit, min_quantity
+                FROM inventory
+                WHERE quantity <= min_quantity
+                ORDER BY (quantity - min_quantity) ASC
+                LIMIT 10
+            """)
+            low_stock_items = cursor.fetchall()
+            
+            # Get plants due for harvest (within next 7 days or overdue)
+            cursor.execute("""
+                SELECT id, variety, planting_date, expected_harvest_date, 
+                       field_location, quantity, status,
+                       (expected_harvest_date - CURRENT_DATE) as days_until_harvest
+                FROM tomato_plants
+                WHERE status = 'Growing' 
+                  AND expected_harvest_date IS NOT NULL
+                  AND expected_harvest_date <= CURRENT_DATE + INTERVAL '7 days'
+                ORDER BY expected_harvest_date ASC
+                LIMIT 10
+            """)
+            plants_due_harvest = cursor.fetchall()
+            
             cursor.close()
         except Exception as e:
             print(f"Database error: {e}")
         finally:
             release_db_connection(connection)
     
-    return render_template('index.html', stats=stats, recent_activities=recent_activities)
+    return render_template('index.html', stats=stats, recent_activities=recent_activities, 
+                         low_stock_items=low_stock_items, plants_due_harvest=plants_due_harvest)
 
 @app.route('/planting')
 @login_required

@@ -3,25 +3,70 @@
 {% block title %}Home - Tomato Farm Management System{% endblock %}
 
 {% block content %}
-<h2>🏠 Dashboard</h2>
-<p style="color: #666; margin-bottom: 30px;">Welcome to the Tomato Farm Management System. Monitor and manage all aspects of your tomato farming operations.</p>
+<!-- Notification Alerts -->
+{% if low_stock_items or plants_due_harvest %}
+<div class="alerts-section">
+    {% if low_stock_items %}
+    <div class="alert alert-warning">
+        <h3>⚠️ Low Inventory Alert</h3>
+        <p>The following items are running low and need restocking:</p>
+        <ul>
+            {% for item in low_stock_items[:5] %}
+            <li>
+                <strong>{{ item.item_name }}</strong>: 
+                {{ item.quantity }} {{ item.unit }} 
+                (Min: {{ item.min_quantity }} {{ item.unit }})
+                {% if item.quantity < item.min_quantity %}
+                <span class="badge-critical">CRITICAL</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        <a href="/inventory" class="alert-link">View Full Inventory →</a>
+    </div>
+    {% endif %}
 
-<div class="dashboard-cards">
-    <div class="card">
-        <h3>Total Plants</h3>
-        <p>{{ stats.total_plants }}</p>
+    {% if plants_due_harvest %}
+    <div class="alert alert-info">
+        <h3>🧺 Harvest Due Alert</h3>
+        <p>The following plants are ready or due for harvest:</p>
+        <ul>
+            {% for plant in plants_due_harvest[:5] %}
+            <li>
+                <strong>{{ plant.variety }}</strong> - {{ plant.field_location or 'Location N/A' }}
+                ({{ plant.quantity }} plants) - 
+                {% if plant.days_until_harvest < 0 %}
+                <span class="badge-overdue">OVERDUE by {{ -plant.days_until_harvest }} days</span>
+                {% elif plant.days_until_harvest == 0 %}
+                <span class="badge-today">DUE TODAY</span>
+                {% else %}
+                <span class="badge-upcoming">Due in {{ plant.days_until_harvest }} days</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        <a href="/planting" class="alert-link">View All Plants →</a>
     </div>
-    <div class="card">
-        <h3>Total Harvest</h3>
-        <p>{{ stats.total_harvest }} kg</p>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3>🌱 Total Plants</h3>
+        <p class="stat-number">{{ stats.total_plants }}</p>
     </div>
-    <div class="card">
-        <h3>Inventory Items</h3>
-        <p>{{ stats.inventory_items }}</p>
+    <div class="stat-card">
+        <h3>🧺 Total Harvest</h3>
+        <p class="stat-number">{{ "%.2f"|format(stats.total_harvest) }} kg</p>
     </div>
-    <div class="card">
-        <h3>Total Sales</h3>
-        <p>${{ stats.total_sales }}</p>
+    <div class="stat-card">
+        <h3>📦 Inventory Items</h3>
+        <p class="stat-number">{{ stats.inventory_items }}</p>
+    </div>
+    <div class="stat-card">
+        <h3>💰 Total Sales</h3>
+        <p class="stat-number">${{ "%.2f"|format(stats.total_sales) }}</p>
     </div>
 </div>
 
