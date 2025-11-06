@@ -736,25 +736,18 @@ def employee_tasks():
     connection = get_db_connection()
     tasks = []
     page = request.args.get('page', 1, type=int)
-    per_page = 5
-    total_items = 0
+    employees_per_page = 5
+    total_employees = 10
     
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
             
-            # Get total count
-            cursor.execute("SELECT COUNT(*) as count FROM employee_tasks")
-            result = cursor.fetchone()
-            total_items = result['count'] if result else 0
-            
-            # Get paginated tasks
-            offset = (page - 1) * per_page
+            # Get all tasks
             cursor.execute("""
                 SELECT * FROM employee_tasks 
                 ORDER BY task_date DESC, employee_number ASC
-                LIMIT %s OFFSET %s
-            """, (per_page, offset))
+            """)
             tasks = cursor.fetchall()
             cursor.close()
         except Exception as e:
@@ -763,8 +756,15 @@ def employee_tasks():
             release_db_connection(connection)
     
     today = datetime.now().strftime('%Y-%m-%d')
-    total_pages = (total_items + per_page - 1) // per_page
-    return render_template('employee_tasks.html', tasks=tasks, today=today, page=page, total_pages=total_pages)
+    total_pages = (total_employees + employees_per_page - 1) // employees_per_page
+    
+    # Calculate which employees to show on this page
+    start_employee = (page - 1) * employees_per_page + 1
+    end_employee = min(page * employees_per_page, total_employees)
+    
+    return render_template('employee_tasks.html', tasks=tasks, today=today, page=page, 
+                         total_pages=total_pages, start_employee=start_employee, 
+                         end_employee=end_employee)
 
 @app.route('/employee_tasks/add', methods=['POST'])
 @admin_required
