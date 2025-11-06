@@ -184,7 +184,7 @@ body.light-theme .alert-error {
 header {
     background: linear-gradient(135deg, #475569 0%, #64748b 50%, #94a3b8 100%);
     border-bottom: none;
-    padding: 15px 40px;
+    padding: 10px 30px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -433,8 +433,8 @@ body.light-theme .help-btn:hover {
 nav {
     display: block;
     background: rgba(30, 41, 59, 0.9);
-    padding: 20px;
-    margin: 30px 40px;
+    padding: 15px;
+    margin: 20px 30px;
     border-radius: 20px;
     box-shadow: 0 8px 32px rgba(71, 85, 105, 0.3);
     backdrop-filter: blur(10px);
@@ -514,9 +514,9 @@ nav ul li a.active {
 .content-wrapper {
     background: rgba(30, 41, 59, 0.9);
     border-radius: 20px;
-    padding: 40px;
+    padding: 25px;
     box-shadow: 0 8px 32px rgba(71, 85, 105, 0.3);
-    margin: 30px 40px;
+    margin: 20px 30px;
     backdrop-filter: blur(10px);
     animation: fadeIn 0.7s ease-out;
     border: 1px solid #475569;
@@ -557,7 +557,7 @@ h2 {
 
 .card {
     background: #334155;
-    padding: 28px;
+    padding: 20px;
     border-radius: 16px;
     border: 2px solid #475569;
     border-left: 6px solid #3b82f6;
@@ -616,8 +616,8 @@ h2 {
     background: #334155;
     border: 2px solid #475569;
     border-radius: 16px;
-    padding: 28px;
-    margin-bottom: 32px;
+    padding: 20px;
+    margin-bottom: 24px;
     box-shadow: 0 4px 16px rgba(71, 85, 105, 0.3);
     transition: all 0.3s ease;
 }
@@ -899,7 +899,7 @@ table {
 table th {
     background: linear-gradient(135deg, #475569 0%, #64748b 100%);
     color: white;
-    padding: 18px;
+    padding: 14px;
     text-align: left;
     font-weight: 700;
     font-size: 13px;
@@ -908,7 +908,7 @@ table th {
 }
 
 table td {
-    padding: 16px 18px;
+    padding: 12px 14px;
     border-bottom: 1px solid #475569;
     color: #e2e8f0;
     font-size: 14px;
@@ -986,7 +986,7 @@ footer {
     background: #334155;
     border: 2px solid #475569;
     border-radius: 16px;
-    padding: 28px;
+    padding: 20px;
     box-shadow: 0 4px 16px rgba(71, 85, 105, 0.3);
     transition: all 0.3s ease;
 }
