@@ -746,11 +746,11 @@ def add_employee_task():
     
     if connection:
         try:
-            employee_number = int(request.form['employee_number'])
-            task_date = request.form['task_date']
-            task_type = request.form['task_type']
+            employee_number = int(request.form.get('employee_number', 0))
+            task_date = request.form.get('task_date', '')
+            task_type = request.form.get('task_type', '')
             field_location = request.form.get('field_location', '')
-            description = request.form['description']
+            description = request.form.get('description', '')
             start_time = request.form.get('start_time', None)
             if start_time == '':
                 start_time = None
@@ -758,6 +758,11 @@ def add_employee_task():
             if estimated_hours == '':
                 estimated_hours = None
             status = request.form.get('status', 'Pending')
+            
+            # Validate required fields
+            if not employee_number or not task_date or not task_type or not field_location or not description:
+                flash('All required fields must be filled out', 'error')
+                return redirect(url_for('employee_tasks'))
             
             cursor = connection.cursor()
             cursor.execute("""
@@ -772,10 +777,12 @@ def add_employee_task():
             cursor.close()
             flash(f'Task assigned to Employee {employee_number} successfully!', 'success')
         except Exception as e:
-            print(f"Database error: {e}")
-            flash('Error assigning task', 'error')
+            print(f"Database error adding task: {e}")
+            flash(f'Error assigning task: {str(e)}', 'error')
         finally:
             release_db_connection(connection)
+    else:
+        flash('Database connection error', 'error')
     
     return redirect(url_for('employee_tasks'))
 
