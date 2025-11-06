@@ -1,8 +1,18 @@
+
 {% extends "base.html" %}
 
-{% block title %}Home - Tomato Farm Management System{% endblock %}
+{% block title %}Dashboard - Tomato Farm Management System{% endblock %}
 
 {% block content %}
+<div style="margin-bottom: 30px;">
+    <h2 style="color: #3b82f6; font-size: 2.2em; margin-bottom: 15px; border-bottom: 3px solid #3b82f6; padding-bottom: 15px; display: flex; align-items: center; gap: 15px;">
+        🏠 Dashboard
+    </h2>
+    <p style="color: #94a3b8; font-size: 1.05em; margin-top: 15px; line-height: 1.6;">
+        Welcome to the Tomato Farm Management System. Monitor and manage all aspects of your tomato farming operations.
+    </p>
+</div>
+
 <!-- Notification Alerts -->
 {% if low_stock_items or plants_due_harvest %}
 <div class="alerts-section">
@@ -51,29 +61,34 @@
 </div>
 {% endif %}
 
-<div class="stats-grid">
-    <div class="stat-card">
-        <h3>🌱 Total Plants</h3>
-        <p class="stat-number">{{ stats.total_plants }}</p>
+<!-- Stats Cards -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; margin-bottom: 40px;">
+    <div style="background: rgba(15, 23, 42, 0.6); border: 2px solid #3b82f6; border-radius: 16px; padding: 30px; transition: all 0.3s ease;">
+        <h3 style="color: #3b82f6; font-size: 14px; font-weight: 700; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px;">TOTAL PLANTS</h3>
+        <p style="font-size: 3em; font-weight: 800; color: #3b82f6; margin: 0; line-height: 1;">{{ stats.total_plants }}</p>
     </div>
-    <div class="stat-card">
-        <h3>🧺 Total Harvest</h3>
-        <p class="stat-number">{{ "%.2f"|format(stats.total_harvest) }} kg</p>
+    
+    <div style="background: rgba(15, 23, 42, 0.6); border: 2px solid #3b82f6; border-radius: 16px; padding: 30px; transition: all 0.3s ease;">
+        <h3 style="color: #3b82f6; font-size: 14px; font-weight: 700; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px;">TOTAL HARVEST</h3>
+        <p style="font-size: 3em; font-weight: 800; color: #3b82f6; margin: 0; line-height: 1;">{{ "%.2f"|format(stats.total_harvest) }} <span style="font-size: 0.5em;">kg</span></p>
     </div>
-    <div class="stat-card">
-        <h3>📦 Inventory Items</h3>
-        <p class="stat-number">{{ stats.inventory_items }}</p>
+    
+    <div style="background: rgba(15, 23, 42, 0.6); border: 2px solid #3b82f6; border-radius: 16px; padding: 30px; transition: all 0.3s ease;">
+        <h3 style="color: #3b82f6; font-size: 14px; font-weight: 700; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px;">INVENTORY ITEMS</h3>
+        <p style="font-size: 3em; font-weight: 800; color: #3b82f6; margin: 0; line-height: 1;">{{ stats.inventory_items }}</p>
     </div>
-    <div class="stat-card">
-        <h3>💰 Total Sales</h3>
-        <p class="stat-number">${{ "%.2f"|format(stats.total_sales) }}</p>
+    
+    <div style="background: rgba(15, 23, 42, 0.6); border: 2px solid #3b82f6; border-radius: 16px; padding: 30px; transition: all 0.3s ease;">
+        <h3 style="color: #3b82f6; font-size: 14px; font-weight: 700; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px;">TOTAL SALES</h3>
+        <p style="font-size: 3em; font-weight: 800; color: #3b82f6; margin: 0; line-height: 1;">${{ "%.1f"|format(stats.total_sales) }}</p>
     </div>
 </div>
 
-<div class="activity-grid">
-    <div class="activity-section">
-        <h3>Recent Plantings</h3>
-        <table>
+<!-- Activity Grid -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 24px;">
+    <div style="background: rgba(15, 23, 42, 0.6); border: 2px solid #3b82f6; border-radius: 16px; padding: 25px;">
+        <h3 style="color: #3b82f6; font-size: 1.4em; font-weight: 700; margin-bottom: 20px;">Recent Plantings (Offset Pagination)</h3>
+        <table style="background: transparent; border: none; box-shadow: none;">
             <thead>
                 <tr>
                     <th>Variety</th>
@@ -103,10 +118,10 @@
         </table>
     </div>
 
-    <div class="activity-section">
-        <h3>Recent Activities</h3>
+    <div style="background: rgba(15, 23, 42, 0.6); border: 2px solid #3b82f6; border-radius: 16px; padding: 25px;">
+        <h3 style="color: #3b82f6; font-size: 1.4em; font-weight: 700; margin-bottom: 20px;">Recent Activities</h3>
         {% if recent_activities %}
-        <table>
+        <table style="background: transparent; border: none; box-shadow: none;">
             <thead>
                 <tr>
                     <th>Activity Type</th>
