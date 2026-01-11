@@ -64,6 +64,7 @@ def release_db_connection(conn):
         connection_pool.putconn(conn)
 
 def init_db():
+    connection = None
     try:
         if not DATABASE_URL:
             print("DATABASE_URL not found. Please create a PostgreSQL database in the Database tab.")
@@ -118,16 +119,11 @@ def init_db():
         
         connection.commit()
         cursor.close()
-        release_db_connection(connection)
-        print("Database initialized successfully!")
-        except Exception as e:
-        print(f"Error initializing database: {e}")
-        # release_db_connection(connection) - only if it was actually created
-        if 'connection' in locals() and connection:
-            release_db_connection(connection)
         print("Database initialized successfully!")
     except Exception as e:
         print(f"Error initializing database: {e}")
+    finally:
+        if connection:
             release_db_connection(connection)
 
 @app.route('/login')
