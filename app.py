@@ -120,9 +120,14 @@ def init_db():
         cursor.close()
         release_db_connection(connection)
         print("Database initialized successfully!")
+        except Exception as e:
+        print(f"Error initializing database: {e}")
+        # release_db_connection(connection) - only if it was actually created
+        if 'connection' in locals() and connection:
+            release_db_connection(connection)
+        print("Database initialized successfully!")
     except Exception as e:
         print(f"Error initializing database: {e}")
-        if connection:
             release_db_connection(connection)
 
 @app.route('/login')
