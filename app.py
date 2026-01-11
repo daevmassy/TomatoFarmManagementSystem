@@ -4,6 +4,7 @@ import psycopg2
 from psycopg2 import pool, extras
 from datetime import datetime, timedelta
 import os
+import math
 from functools import wraps
 
 app = Flask(__name__)
@@ -684,8 +685,14 @@ def add_sale():
             sale_date = request.form['sale_date']
             customer_name = request.form.get('customer_name', '')
             quantity = float(request.form['quantity'])
+            if math.isnan(quantity) or math.isinf(quantity):
+                flash('Invalid quantity value', 'error')
+                return redirect(url_for('sales'))
             unit = request.form.get('unit', 'kg')
             price_per_unit = float(request.form['price_per_unit'])
+            if math.isnan(price_per_unit) or math.isinf(price_per_unit):
+                flash('Invalid price value', 'error')
+                return redirect(url_for('sales'))
             total_amount = quantity * price_per_unit
             payment_status = request.form.get('payment_status', 'Pending')
             notes = request.form.get('notes', '')
