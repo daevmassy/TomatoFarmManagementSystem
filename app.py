@@ -415,13 +415,14 @@ def harvesting():
     page = request.args.get('page', 1, type=int)
     per_page = 5
     total_items = 0
+    user_id = session['user_id']
     
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
             
             # Get total count
-            cursor.execute("SELECT COUNT(*) as count FROM harvest")
+            cursor.execute("SELECT COUNT(*) as count FROM harvest WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             total_items = result['count'] if result else 0
             
@@ -431,12 +432,13 @@ def harvesting():
                 SELECT h.*, p.variety as plant_variety
                 FROM harvest h
                 LEFT JOIN tomato_plants p ON h.plant_id = p.id
+                WHERE h.user_id = %s
                 ORDER BY h.harvest_date DESC
                 LIMIT %s OFFSET %s
-            """, (per_page, offset))
+            """, (user_id, per_page, offset))
             harvests = cursor.fetchall()
             
-            cursor.execute("SELECT * FROM tomato_plants ORDER BY planting_date DESC")
+            cursor.execute("SELECT * FROM tomato_plants WHERE user_id = %s ORDER BY planting_date DESC", (user_id,))
             plants = cursor.fetchall()
             
             cursor.close()
@@ -467,9 +469,9 @@ def add_harvest():
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO harvest 
-                (plant_id, harvest_date, quantity, unit, quality_grade, notes)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            """, (plant_id, harvest_date, quantity, unit, quality_grade, notes))
+                (plant_id, harvest_date, quantity, unit, quality_grade, notes, user_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (plant_id, harvest_date, quantity, unit, quality_grade, notes, session['user_id']))
             
             connection.commit()
             cursor.close()
@@ -490,7 +492,7 @@ def delete_harvest(id):
     if connection:
         try:
             cursor = connection.cursor()
-            cursor.execute("DELETE FROM harvest WHERE id = %s", (id,))
+            cursor.execute("DELETE FROM harvest WHERE id = %s AND user_id = %s", (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Harvest record deleted successfully!', 'success')
@@ -510,19 +512,20 @@ def inventory():
     page = request.args.get('page', 1, type=int)
     per_page = 5
     total_items = 0
+    user_id = session['user_id']
     
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
             
             # Get total count
-            cursor.execute("SELECT COUNT(*) as count FROM inventory")
+            cursor.execute("SELECT COUNT(*) as count FROM inventory WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             total_items = result['count'] if result else 0
             
             # Get paginated items
             offset = (page - 1) * per_page
-            cursor.execute("SELECT * FROM inventory ORDER BY item_name LIMIT %s OFFSET %s", (per_page, offset))
+            cursor.execute("SELECT * FROM inventory WHERE user_id = %s ORDER BY item_name LIMIT %s OFFSET %s", (user_id, per_page, offset))
             items = cursor.fetchall()
             cursor.close()
         except Exception as e:
@@ -550,9 +553,9 @@ def add_inventory():
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO inventory 
-                (item_name, category, quantity, unit, min_quantity, supplier)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            """, (item_name, category, quantity, unit, min_quantity, supplier))
+                (item_name, category, quantity, unit, min_quantity, supplier, user_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (item_name, category, quantity, unit, min_quantity, supplier, session['user_id']))
             
             connection.commit()
             cursor.close()
@@ -573,7 +576,7 @@ def delete_inventory(id):
     if connection:
         try:
             cursor = connection.cursor()
-            cursor.execute("DELETE FROM inventory WHERE id = %s", (id,))
+            cursor.execute("DELETE FROM inventory WHERE id = %s AND user_id = %s", (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Inventory item deleted successfully!', 'success')
@@ -590,11 +593,12 @@ def delete_inventory(id):
 def operations():
     connection = get_db_connection()
     ops = []
+    user_id = session['user_id']
     
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-            cursor.execute("SELECT * FROM operations ORDER BY operation_date DESC")
+            cursor.execute("SELECT * FROM operations WHERE user_id = %s ORDER BY operation_date DESC", (user_id,))
             ops = cursor.fetchall()
             cursor.close()
         except Exception as e:
@@ -622,9 +626,9 @@ def add_operation():
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO operations 
-                (operation_type, operation_date, field_location, description, cost, performed_by, notes)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-            """, (operation_type, operation_date, field_location, description, cost, performed_by, notes))
+                (operation_type, operation_date, field_location, description, cost, performed_by, notes, user_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """, (operation_type, operation_date, field_location, description, cost, performed_by, notes, session['user_id']))
             
             connection.commit()
             cursor.close()
@@ -645,7 +649,7 @@ def delete_operation(id):
     if connection:
         try:
             cursor = connection.cursor()
-            cursor.execute("DELETE FROM operations WHERE id = %s", (id,))
+            cursor.execute("DELETE FROM operations WHERE id = %s AND user_id = %s", (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Operation record deleted successfully!', 'success')
@@ -662,11 +666,12 @@ def delete_operation(id):
 def sales():
     connection = get_db_connection()
     sale_records = []
+    user_id = session['user_id']
     
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-            cursor.execute("SELECT * FROM sales ORDER BY sale_date DESC")
+            cursor.execute("SELECT * FROM sales WHERE user_id = %s ORDER BY sale_date DESC", (user_id,))
             sale_records = cursor.fetchall()
             cursor.close()
         except Exception as e:
@@ -701,9 +706,9 @@ def add_sale():
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO sales 
-                (sale_date, customer_name, quantity, unit, price_per_unit, total_amount, payment_status, notes)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, (sale_date, customer_name, quantity, unit, price_per_unit, total_amount, payment_status, notes))
+                (sale_date, customer_name, quantity, unit, price_per_unit, total_amount, payment_status, notes, user_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (sale_date, customer_name, quantity, unit, price_per_unit, total_amount, payment_status, notes, session['user_id']))
             
             connection.commit()
             cursor.close()
@@ -717,8 +722,6 @@ def add_sale():
     
     return redirect(url_for('sales'))
 
-
-
 @app.route('/sales/delete/<int:id>', methods=['POST'])
 @admin_required
 def delete_sale(id):
@@ -727,7 +730,7 @@ def delete_sale(id):
     if connection:
         try:
             cursor = connection.cursor()
-            cursor.execute("DELETE FROM sales WHERE id = %s", (id,))
+            cursor.execute("DELETE FROM sales WHERE id = %s AND user_id = %s", (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Sale record deleted successfully!', 'success')
@@ -747,16 +750,18 @@ def employee_tasks():
     page = request.args.get('page', 1, type=int)
     employees_per_page = 5
     total_employees = 10
+    user_id = session['user_id']
     
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
             
-            # Get all tasks
+            # Get all tasks for this user
             cursor.execute("""
                 SELECT * FROM employee_tasks 
+                WHERE user_id = %s
                 ORDER BY task_date DESC, employee_number ASC
-            """)
+            """, (user_id,))
             tasks = cursor.fetchall()
             cursor.close()
         except Exception as e:
@@ -804,10 +809,10 @@ def add_employee_task():
             cursor.execute("""
                 INSERT INTO employee_tasks 
                 (employee_number, task_date, task_type, field_location, description, 
-                 start_time, estimated_hours, status)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                 start_time, estimated_hours, status, user_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (employee_number, task_date, task_type, field_location, description, 
-                  start_time, estimated_hours, status))
+                  start_time, estimated_hours, status, session['user_id']))
             
             connection.commit()
             cursor.close()
@@ -834,8 +839,8 @@ def update_task_status(id):
             cursor.execute("""
                 UPDATE employee_tasks 
                 SET status = %s 
-                WHERE id = %s
-            """, (status, id))
+                WHERE id = %s AND user_id = %s
+            """, (status, id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Task status updated successfully!', 'success')
@@ -858,8 +863,8 @@ def start_task(id):
             cursor.execute("""
                 UPDATE employee_tasks 
                 SET status = 'In Progress', actual_start_time = CURRENT_TIMESTAMP 
-                WHERE id = %s
-            """, (id,))
+                WHERE id = %s AND user_id = %s
+            """, (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Task started successfully!', 'success')
@@ -882,8 +887,8 @@ def finish_task(id):
             cursor.execute("""
                 UPDATE employee_tasks 
                 SET status = 'Completed', actual_finish_time = CURRENT_TIMESTAMP 
-                WHERE id = %s
-            """, (id,))
+                WHERE id = %s AND user_id = %s
+            """, (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Task completed successfully!', 'success')
@@ -895,15 +900,15 @@ def finish_task(id):
     
     return redirect(url_for('employee_tasks'))
 
-@app.route('/employee_tasks/delete/<int:id>', methods=['POST'])
+@app.route('/employee_tasks/delete_task/<int:id>', methods=['POST'])
 @admin_required
-def delete_employee_task(id):
+def delete_task(id):
     connection = get_db_connection()
     
     if connection:
         try:
             cursor = connection.cursor()
-            cursor.execute("DELETE FROM employee_tasks WHERE id = %s", (id,))
+            cursor.execute("DELETE FROM employee_tasks WHERE id = %s AND user_id = %s", (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Task deleted successfully!', 'success')
@@ -914,6 +919,7 @@ def delete_employee_task(id):
             release_db_connection(connection)
     
     return redirect(url_for('employee_tasks'))
+
 
 @app.route('/help')
 @login_required
@@ -969,17 +975,17 @@ def reports():
                 production['avg_harvest_per_plant'] = production['total_harvest'] / production['total_plants']
             
             # Financial Summary
-            cursor.execute("SELECT COALESCE(SUM(total_amount), 0) as total FROM sales")
+            cursor.execute("SELECT COALESCE(SUM(total_amount), 0) as total FROM sales WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             financial['total_sales'] = float(result['total']) if result else 0
             
-            cursor.execute("SELECT COALESCE(SUM(cost), 0) as total FROM operations")
+            cursor.execute("SELECT COALESCE(SUM(cost), 0) as total FROM operations WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             financial['total_operations_cost'] = float(result['total']) if result else 0
             
             financial['net_income'] = financial['total_sales'] - financial['total_operations_cost']
             
-            cursor.execute("SELECT COALESCE(SUM(total_amount), 0) as total FROM sales WHERE payment_status = 'Pending'")
+            cursor.execute("SELECT COALESCE(SUM(total_amount), 0) as total FROM sales WHERE payment_status = 'Pending' AND user_id = %s", (user_id,))
             result = cursor.fetchone()
             financial['pending_payments'] = float(result['total']) if result else 0
             
@@ -987,12 +993,12 @@ def reports():
             cursor.execute("""
                 SELECT quality_grade, 
                        SUM(quantity) as total_quantity,
-                       (SUM(quantity) * 100.0 / NULLIF((SELECT SUM(quantity) FROM harvest WHERE unit = 'kg'), 0)) as percentage
+                       (SUM(quantity) * 100.0 / NULLIF((SELECT SUM(quantity) FROM harvest WHERE unit = 'kg' AND user_id = %s), 0)) as percentage
                 FROM harvest 
-                WHERE unit = 'kg'
+                WHERE unit = 'kg' AND user_id = %s
                 GROUP BY quality_grade
                 ORDER BY total_quantity DESC
-            """)
+            """, (user_id, user_id))
             quality_distribution = cursor.fetchall()
             
             # Operations Summary
@@ -1001,9 +1007,10 @@ def reports():
                        COUNT(*) as count,
                        COALESCE(SUM(cost), 0) as total_cost
                 FROM operations
+                WHERE user_id = %s
                 GROUP BY operation_type
                 ORDER BY count DESC
-            """)
+            """, (user_id,))
             operations_summary = cursor.fetchall()
             
             # Field Performance
@@ -1012,11 +1019,11 @@ def reports():
                        COUNT(p.id) as plant_count,
                        COALESCE(SUM(h.quantity), 0) as total_harvest
                 FROM tomato_plants p
-                LEFT JOIN harvest h ON p.id = h.plant_id AND h.unit = 'kg'
-                WHERE p.field_location IS NOT NULL AND p.field_location != ''
+                LEFT JOIN harvest h ON p.id = h.plant_id AND h.unit = 'kg' AND h.user_id = %s
+                WHERE p.user_id = %s AND p.field_location IS NOT NULL AND p.field_location != ''
                 GROUP BY p.field_location
                 ORDER BY total_harvest DESC
-            """)
+            """, (user_id, user_id))
             field_performance = cursor.fetchall()
             
             # Employee Summary
@@ -1027,9 +1034,10 @@ def reports():
                        SUM(CASE WHEN status = 'In Progress' THEN 1 ELSE 0 END) as in_progress,
                        SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) as pending
                 FROM employee_tasks
+                WHERE user_id = %s
                 GROUP BY employee_number
                 ORDER BY employee_number
-            """)
+            """, (user_id,))
             employee_summary = cursor.fetchall()
             
             # Monthly Sales Trend
@@ -1038,27 +1046,27 @@ def reports():
                        SUM(total_amount) as total_sales,
                        SUM(quantity) as total_quantity
                 FROM sales
-                WHERE sale_date >= CURRENT_DATE - INTERVAL '6 months'
+                WHERE user_id = %s AND sale_date >= CURRENT_DATE - INTERVAL '6 months'
                 GROUP BY TO_CHAR(sale_date, 'YYYY-MM')
                 ORDER BY month DESC
-            """)
+            """, (user_id,))
             monthly_sales = cursor.fetchall()
             
             # Inventory Status
-            cursor.execute("SELECT COUNT(*) as count FROM inventory")
+            cursor.execute("SELECT COUNT(*) as count FROM inventory WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             inventory['total_items'] = result['count'] if result else 0
             
-            cursor.execute("SELECT COUNT(*) as count FROM inventory WHERE quantity <= min_quantity")
+            cursor.execute("SELECT COUNT(*) as count FROM inventory WHERE user_id = %s AND quantity <= min_quantity", (user_id,))
             result = cursor.fetchone()
             inventory['low_stock'] = result['count'] if result else 0
             
             cursor.execute("""
                 SELECT item_name, quantity, unit, min_quantity
                 FROM inventory
-                WHERE quantity <= min_quantity
+                WHERE user_id = %s AND quantity <= min_quantity
                 ORDER BY (quantity - min_quantity)
-            """)
+            """, (user_id,))
             low_stock_items = cursor.fetchall()
             
             cursor.close()
