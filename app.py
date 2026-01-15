@@ -17,7 +17,7 @@ CORS(app)
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'user_type' not in session:
+        if 'user_id' not in session:
             flash('Please login to access this page', 'error')
             return redirect(url_for('login'))
         return f(*args, **kwargs)
@@ -27,12 +27,10 @@ def login_required(f):
 def admin_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'user_type' not in session:
+        if 'user_id' not in session:
             flash('Please login to access this page', 'error')
             return redirect(url_for('login'))
-        if session['user_type'] != 'admin':
-            flash('Admin access required for this action', 'error')
-            return redirect(request.referrer or url_for('index'))
+        # All logged in users now act as admins for their own data
         return f(*args, **kwargs)
     return decorated_function
 
@@ -148,7 +146,7 @@ def login_admin():
         cursor.close()
         
         if user and user['password'] == password:
-            session['user_type'] = 'admin'
+            session['user_id'] = user['id']
             session['username'] = user['full_name'] or 'User'
             session['user_email'] = user['email']
             flash(f'Welcome {session["username"]}!', 'success')
@@ -259,20 +257,21 @@ def index():
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
+            user_id = session['user_id']
             
-            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants")
+            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             stats['total_plants'] = result['count'] if result else 0
             
-            cursor.execute("SELECT COALESCE(SUM(quantity), 0) as total FROM harvest WHERE unit = 'kg'")
+            cursor.execute("SELECT COALESCE(SUM(quantity), 0) as total FROM harvest WHERE unit = 'kg' AND user_id = %s", (user_id,))
             result = cursor.fetchone()
             stats['total_harvest'] = float(result['total']) if result else 0
             
-            cursor.execute("SELECT COUNT(*) as count FROM inventory")
+            cursor.execute("SELECT COUNT(*) as count FROM inventory WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             stats['inventory_items'] = result['count'] if result else 0
             
-            cursor.execute("SELECT COALESCE(SUM(total_amount), 0) as total FROM sales")
+            cursor.execute("SELECT COALESCE(SUM(total_amount), 0) as total FROM sales WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             stats['total_sales'] = float(result['total']) if result else 0
             
@@ -280,18 +279,19 @@ def index():
                 SELECT 'Planting' as type, planting_date as date, 
                        variety || ' - ' || quantity || ' plants' as details
                 FROM tomato_plants 
+                WHERE user_id = %s
                 ORDER BY planting_date DESC LIMIT 5
-            """)
+            """, (user_id,))
             recent_activities = cursor.fetchall()
             
             # Get low stock items
             cursor.execute("""
                 SELECT item_name, quantity, unit, min_quantity
                 FROM inventory
-                WHERE quantity <= min_quantity
+                WHERE user_id = %s AND quantity <= min_quantity
                 ORDER BY (quantity - min_quantity) ASC
                 LIMIT 10
-            """)
+            """, (user_id,))
             low_stock_items = cursor.fetchall()
             
             # Get plants due for harvest (within next 7 days or overdue)
@@ -300,12 +300,12 @@ def index():
                        field_location, quantity, status,
                        (expected_harvest_date - CURRENT_DATE) as days_until_harvest
                 FROM tomato_plants
-                WHERE status = 'Growing' 
+                WHERE user_id = %s AND status = 'Growing' 
                   AND expected_harvest_date IS NOT NULL
                   AND expected_harvest_date <= CURRENT_DATE + INTERVAL '7 days'
                 ORDER BY expected_harvest_date ASC
                 LIMIT 10
-            """)
+            """, (user_id,))
             plants_due_harvest = cursor.fetchall()
             
             cursor.close()
@@ -331,7 +331,7 @@ def planting():
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
             
             # Get total count
-            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants")
+            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants WHERE user_id = %s", (session['user_id'],))
             result = cursor.fetchone()
             total_items = result['count'] if result else 0
             
@@ -339,9 +339,10 @@ def planting():
             offset = (page - 1) * per_page
             cursor.execute("""
                 SELECT * FROM tomato_plants 
+                WHERE user_id = %s
                 ORDER BY planting_date DESC
                 LIMIT %s OFFSET %s
-            """, (per_page, offset))
+            """, (session['user_id'], per_page, offset))
             plants = cursor.fetchall()
             cursor.close()
         except Exception as e:
@@ -370,9 +371,9 @@ def add_planting():
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO tomato_plants 
-                (variety, planting_date, expected_harvest_date, field_location, quantity, status, notes)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-            """, (variety, planting_date, expected_harvest, field_location, quantity, status, notes))
+                (variety, planting_date, expected_harvest_date, field_location, quantity, status, notes, user_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """, (variety, planting_date, expected_harvest, field_location, quantity, status, notes, session['user_id']))
             
             connection.commit()
             cursor.close()
@@ -393,7 +394,7 @@ def delete_planting(id):
     if connection:
         try:
             cursor = connection.cursor()
-            cursor.execute("DELETE FROM tomato_plants WHERE id = %s", (id,))
+            cursor.execute("DELETE FROM tomato_plants WHERE id = %s AND user_id = %s", (id, session['user_id']))
             connection.commit()
             cursor.close()
             flash('Planting record deleted successfully!', 'success')

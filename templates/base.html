@@ -9,7 +9,7 @@
 <body>
     <!-- Main Content Area -->
     <div class="main-content">
-        {% if session.get('user_type') %}
+        {% if session.get('user_id') %}
         <header>
             <div class="header-left">
                 <a href="/logout" class="logout-btn" title="Logout">
@@ -18,7 +18,7 @@
                         <polyline points="16 17 21 12 16 7"></polyline>
                         <line x1="21" y1="12" x2="9" y2="12"></line>
                     </svg>
-                    <span>{{ session.get('username', 'User') }}</span>
+                    <span>Logout</span>
                 </a>
                 <div class="controls-group">
                     <label class="theme-switch">
@@ -35,7 +35,7 @@
                 </div>
             </div>
             <h1>Tomato Farm Management System</h1>
-            <p>Manage Your Tomato Farm Efficiently</p>
+            <p>Welcome, {{ session.get('username', 'User') }}</p>
         </header>
 
         <nav>
