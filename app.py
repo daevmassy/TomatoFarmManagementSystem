@@ -149,9 +149,9 @@ def login_admin():
         
         if user and user['password'] == password:
             session['user_type'] = 'admin'
-            session['username'] = user['full_name'] or 'Admin'
+            session['username'] = user['full_name'] or 'User'
             session['user_email'] = user['email']
-            flash(f'Welcome {session["username"]}! You have full access.', 'success')
+            flash(f'Welcome {session["username"]}!', 'success')
             release_db_connection(connection)
             return redirect(url_for('index'))
         else:
