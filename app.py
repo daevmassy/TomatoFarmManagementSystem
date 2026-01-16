@@ -25,14 +25,8 @@ def login_required(f):
 
 # Decorator to check if user is admin
 def admin_required(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        if 'user_id' not in session:
-            flash('Please login to access this page', 'error')
-            return redirect(url_for('login'))
-        # All logged in users now act as admins for their own data
-        return f(*args, **kwargs)
-    return decorated_function
+    # All users now act as admins for their own data
+    return f(*args, **kwargs)
 
 DATABASE_URL = os.environ.get('DATABASE_URL')
 
@@ -164,10 +158,8 @@ def login_admin():
 
 @app.route('/login/guest', methods=['POST'])
 def login_guest():
-    session['user_type'] = 'guest'
-    session['username'] = 'Employee'
-    flash('Welcome Employee! You have view-only access.', 'success')
-    return redirect(url_for('index'))
+    flash('Guest access is no longer available.', 'error')
+    return redirect(url_for('login'))
 
 @app.route('/register')
 def register():
