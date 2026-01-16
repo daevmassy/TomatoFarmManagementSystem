@@ -11,8 +11,6 @@ app = Flask(__name__)
 app.secret_key = os.environ.get('SESSION_SECRET', 'tomato-farm-secret-key-2025')
 CORS(app)
 
-# Admin authentication is now done via database
-
 # Decorator to check if user is logged in
 def login_required(f):
     @wraps(f)
@@ -23,10 +21,9 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-# Decorator to check if user is admin
+# For backward compatibility, all logged in users act as admins for their own data
 def admin_required(f):
-    # All users now act as admins for their own data
-    return f(*args, **kwargs)
+    return login_required(f)
 
 DATABASE_URL = os.environ.get('DATABASE_URL')
 
@@ -74,42 +71,6 @@ def init_db():
             sql_script = f.read()
         
         cursor.execute(sql_script)
-        
-        # Create employee_tasks table if it doesn't exist
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS employee_tasks (
-                id SERIAL PRIMARY KEY,
-                employee_number INTEGER NOT NULL CHECK (employee_number BETWEEN 1 AND 10),
-                task_date DATE NOT NULL,
-                task_type VARCHAR(100) NOT NULL,
-                field_location VARCHAR(200),
-                description TEXT NOT NULL,
-                start_time TIME,
-                estimated_hours DECIMAL(4,1),
-                status VARCHAR(50) DEFAULT 'Pending',
-                actual_start_time TIMESTAMP,
-                actual_finish_time TIMESTAMP,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        
-        # Add new columns to existing table if they don't exist
-        cursor.execute("""
-            DO $$ 
-            BEGIN
-                BEGIN
-                    ALTER TABLE employee_tasks ADD COLUMN actual_start_time TIMESTAMP;
-                EXCEPTION
-                    WHEN duplicate_column THEN NULL;
-                END;
-                BEGIN
-                    ALTER TABLE employee_tasks ADD COLUMN actual_finish_time TIMESTAMP;
-                EXCEPTION
-                    WHEN duplicate_column THEN NULL;
-                END;
-            END $$;
-        """)
-        
         connection.commit()
         cursor.close()
         print("Database initialized successfully!")
@@ -158,7 +119,7 @@ def login_admin():
 
 @app.route('/login/guest', methods=['POST'])
 def login_guest():
-    flash('Guest access is no longer available.', 'error')
+    flash('Guest access is no longer available. Please log in with your account.', 'error')
     return redirect(url_for('login'))
 
 @app.route('/register')
@@ -172,7 +133,6 @@ def register_user():
     password = request.form.get('password', '')
     confirm_password = request.form.get('confirm_password', '')
     
-    # Validation
     if not full_name or not email or not password:
         flash('All fields are required.', 'error')
         return redirect(url_for('register'))
@@ -192,8 +152,6 @@ def register_user():
     
     try:
         cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-        
-        # Check if email already exists
         cursor.execute("SELECT * FROM users WHERE email = %s", (email,))
         existing_user = cursor.fetchone()
         
@@ -203,7 +161,6 @@ def register_user():
             release_db_connection(connection)
             return redirect(url_for('login'))
         
-        # Insert new user
         cursor.execute("""
             INSERT INTO users (email, password, full_name) 
             VALUES (%s, %s, %s)
@@ -243,9 +200,6 @@ def index():
     low_stock_items = []
     plants_due_harvest = []
     
-    if not connection:
-        flash('Database not connected. Please create a PostgreSQL database in the Database tab.', 'error')
-    
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
@@ -276,7 +230,6 @@ def index():
             """, (user_id,))
             recent_activities = cursor.fetchall()
             
-            # Get low stock items
             cursor.execute("""
                 SELECT item_name, quantity, unit, min_quantity
                 FROM inventory
@@ -286,7 +239,6 @@ def index():
             """, (user_id,))
             low_stock_items = cursor.fetchall()
             
-            # Get plants due for harvest (within next 7 days or overdue)
             cursor.execute("""
                 SELECT id, variety, planting_date, expected_harvest_date, 
                        field_location, quantity, status,
@@ -321,13 +273,10 @@ def planting():
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-            
-            # Get total count
             cursor.execute("SELECT COUNT(*) as count FROM tomato_plants WHERE user_id = %s", (session['user_id'],))
             result = cursor.fetchone()
             total_items = result['count'] if result else 0
             
-            # Get paginated items
             offset = (page - 1) * per_page
             cursor.execute("""
                 SELECT * FROM tomato_plants 
@@ -349,7 +298,6 @@ def planting():
 @admin_required
 def add_planting():
     connection = get_db_connection()
-    
     if connection:
         try:
             variety = request.form['variety']
@@ -375,14 +323,12 @@ def add_planting():
             flash('Error adding planting record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('planting'))
 
 @app.route('/planting/delete/<int:id>', methods=['POST'])
 @admin_required
 def delete_planting(id):
     connection = get_db_connection()
-    
     if connection:
         try:
             cursor = connection.cursor()
@@ -395,7 +341,6 @@ def delete_planting(id):
             flash('Error deleting record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('planting'))
 
 @app.route('/harvesting')
@@ -412,13 +357,10 @@ def harvesting():
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-            
-            # Get total count
             cursor.execute("SELECT COUNT(*) as count FROM harvest WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             total_items = result['count'] if result else 0
             
-            # Get paginated harvests
             offset = (page - 1) * per_page
             cursor.execute("""
                 SELECT h.*, p.variety as plant_variety
@@ -432,7 +374,6 @@ def harvesting():
             
             cursor.execute("SELECT * FROM tomato_plants WHERE user_id = %s ORDER BY planting_date DESC", (user_id,))
             plants = cursor.fetchall()
-            
             cursor.close()
         except Exception as e:
             print(f"Database error: {e}")
@@ -446,12 +387,10 @@ def harvesting():
 @admin_required
 def add_harvest():
     connection = get_db_connection()
-    
     if connection:
         try:
             plant_id = request.form.get('plant_id', None)
-            if plant_id == '':
-                plant_id = None
+            if plant_id == '': plant_id = None
             harvest_date = request.form['harvest_date']
             quantity = request.form['quantity']
             unit = request.form.get('unit', 'kg')
@@ -473,14 +412,12 @@ def add_harvest():
             flash('Error adding harvest record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('harvesting'))
 
 @app.route('/harvesting/delete/<int:id>', methods=['POST'])
 @admin_required
 def delete_harvest(id):
     connection = get_db_connection()
-    
     if connection:
         try:
             cursor = connection.cursor()
@@ -493,7 +430,6 @@ def delete_harvest(id):
             flash('Error deleting record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('harvesting'))
 
 @app.route('/inventory')
@@ -509,13 +445,10 @@ def inventory():
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-            
-            # Get total count
             cursor.execute("SELECT COUNT(*) as count FROM inventory WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             total_items = result['count'] if result else 0
             
-            # Get paginated items
             offset = (page - 1) * per_page
             cursor.execute("SELECT * FROM inventory WHERE user_id = %s ORDER BY item_name LIMIT %s OFFSET %s", (user_id, per_page, offset))
             items = cursor.fetchall()
@@ -532,7 +465,6 @@ def inventory():
 @admin_required
 def add_inventory():
     connection = get_db_connection()
-    
     if connection:
         try:
             item_name = request.form['item_name']
@@ -557,14 +489,12 @@ def add_inventory():
             flash('Error adding inventory item', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('inventory'))
 
 @app.route('/inventory/delete/<int:id>', methods=['POST'])
 @admin_required
 def delete_inventory(id):
     connection = get_db_connection()
-    
     if connection:
         try:
             cursor = connection.cursor()
@@ -577,7 +507,6 @@ def delete_inventory(id):
             flash('Error deleting item', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('inventory'))
 
 @app.route('/operations')
@@ -586,7 +515,6 @@ def operations():
     connection = get_db_connection()
     ops = []
     user_id = session['user_id']
-    
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
@@ -597,14 +525,12 @@ def operations():
             print(f"Database error: {e}")
         finally:
             release_db_connection(connection)
-    
     return render_template('operations.html', operations=ops)
 
 @app.route('/operations/add', methods=['POST'])
 @admin_required
 def add_operation():
     connection = get_db_connection()
-    
     if connection:
         try:
             operation_type = request.form['operation_type']
@@ -630,14 +556,12 @@ def add_operation():
             flash('Error adding operation record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('operations'))
 
 @app.route('/operations/delete/<int:id>', methods=['POST'])
 @admin_required
 def delete_operation(id):
     connection = get_db_connection()
-    
     if connection:
         try:
             cursor = connection.cursor()
@@ -650,7 +574,6 @@ def delete_operation(id):
             flash('Error deleting record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('operations'))
 
 @app.route('/sales')
@@ -659,7 +582,6 @@ def sales():
     connection = get_db_connection()
     sale_records = []
     user_id = session['user_id']
-    
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
@@ -670,27 +592,19 @@ def sales():
             print(f"Database error: {e}")
         finally:
             release_db_connection(connection)
-    
     return render_template('sales.html', sales=sale_records)
 
 @app.route('/sales/add', methods=['POST'])
 @admin_required
 def add_sale():
     connection = get_db_connection()
-    
     if connection:
         try:
             sale_date = request.form['sale_date']
             customer_name = request.form.get('customer_name', '')
             quantity = float(request.form['quantity'])
-            if math.isnan(quantity) or math.isinf(quantity):
-                flash('Invalid quantity value', 'error')
-                return redirect(url_for('sales'))
             unit = request.form.get('unit', 'kg')
             price_per_unit = float(request.form['price_per_unit'])
-            if math.isnan(price_per_unit) or math.isinf(price_per_unit):
-                flash('Invalid price value', 'error')
-                return redirect(url_for('sales'))
             total_amount = quantity * price_per_unit
             payment_status = request.form.get('payment_status', 'Pending')
             notes = request.form.get('notes', '')
@@ -704,21 +618,18 @@ def add_sale():
             
             connection.commit()
             cursor.close()
-
             flash('Sale record added successfully!', 'success')
         except Exception as e:
             print(f"Database error: {e}")
             flash('Error adding sale record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('sales'))
 
 @app.route('/sales/delete/<int:id>', methods=['POST'])
 @admin_required
 def delete_sale(id):
     connection = get_db_connection()
-    
     if connection:
         try:
             cursor = connection.cursor()
@@ -731,187 +642,7 @@ def delete_sale(id):
             flash('Error deleting record', 'error')
         finally:
             release_db_connection(connection)
-    
     return redirect(url_for('sales'))
-
-@app.route('/employee_tasks')
-@login_required
-def employee_tasks():
-    connection = get_db_connection()
-    tasks = []
-    page = request.args.get('page', 1, type=int)
-    employees_per_page = 5
-    total_employees = 10
-    user_id = session['user_id']
-    
-    if connection:
-        try:
-            cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-            
-            # Get all tasks for this user
-            cursor.execute("""
-                SELECT * FROM employee_tasks 
-                WHERE user_id = %s
-                ORDER BY task_date DESC, employee_number ASC
-            """, (user_id,))
-            tasks = cursor.fetchall()
-            cursor.close()
-        except Exception as e:
-            print(f"Database error: {e}")
-        finally:
-            release_db_connection(connection)
-    
-    today = datetime.now().strftime('%Y-%m-%d')
-    total_pages = (total_employees + employees_per_page - 1) // employees_per_page
-    
-    # Calculate which employees to show on this page
-    start_employee = (page - 1) * employees_per_page + 1
-    end_employee = min(page * employees_per_page, total_employees)
-    
-    return render_template('employee_tasks.html', tasks=tasks, today=today, page=page, 
-                         total_pages=total_pages, start_employee=start_employee, 
-                         end_employee=end_employee)
-
-@app.route('/employee_tasks/add', methods=['POST'])
-@admin_required
-def add_employee_task():
-    connection = get_db_connection()
-    
-    if connection:
-        try:
-            employee_number = int(request.form.get('employee_number', 0))
-            task_date = request.form.get('task_date', '')
-            task_type = request.form.get('task_type', '')
-            field_location = request.form.get('field_location', '')
-            description = request.form.get('description', '')
-            start_time = request.form.get('start_time', None)
-            if start_time == '':
-                start_time = None
-            estimated_hours = request.form.get('estimated_hours', None)
-            if estimated_hours == '':
-                estimated_hours = None
-            status = request.form.get('status', 'Pending')
-            
-            # Validate required fields
-            if not employee_number or not task_date or not task_type or not field_location or not description:
-                flash('All required fields must be filled out', 'error')
-                return redirect(url_for('employee_tasks'))
-            
-            cursor = connection.cursor()
-            cursor.execute("""
-                INSERT INTO employee_tasks 
-                (employee_number, task_date, task_type, field_location, description, 
-                 start_time, estimated_hours, status, user_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (employee_number, task_date, task_type, field_location, description, 
-                  start_time, estimated_hours, status, session['user_id']))
-            
-            connection.commit()
-            cursor.close()
-            flash(f'Task assigned to Employee {employee_number} successfully!', 'success')
-        except Exception as e:
-            print(f"Database error adding task: {e}")
-            flash(f'Error assigning task: {str(e)}', 'error')
-        finally:
-            release_db_connection(connection)
-    else:
-        flash('Database connection error', 'error')
-    
-    return redirect(url_for('employee_tasks'))
-
-@app.route('/employee_tasks/update_status/<int:id>', methods=['POST'])
-@admin_required
-def update_task_status(id):
-    connection = get_db_connection()
-    
-    if connection:
-        try:
-            status = request.form['status']
-            cursor = connection.cursor()
-            cursor.execute("""
-                UPDATE employee_tasks 
-                SET status = %s 
-                WHERE id = %s AND user_id = %s
-            """, (status, id, session['user_id']))
-            connection.commit()
-            cursor.close()
-            flash('Task status updated successfully!', 'success')
-        except Exception as e:
-            print(f"Database error: {e}")
-            flash('Error updating task status', 'error')
-        finally:
-            release_db_connection(connection)
-    
-    return redirect(url_for('employee_tasks'))
-
-@app.route('/employee_tasks/start/<int:id>', methods=['POST'])
-@login_required
-def start_task(id):
-    connection = get_db_connection()
-    
-    if connection:
-        try:
-            cursor = connection.cursor()
-            cursor.execute("""
-                UPDATE employee_tasks 
-                SET status = 'In Progress', actual_start_time = CURRENT_TIMESTAMP 
-                WHERE id = %s AND user_id = %s
-            """, (id, session['user_id']))
-            connection.commit()
-            cursor.close()
-            flash('Task started successfully!', 'success')
-        except Exception as e:
-            print(f"Database error: {e}")
-            flash('Error starting task', 'error')
-        finally:
-            release_db_connection(connection)
-    
-    return redirect(url_for('employee_tasks'))
-
-@app.route('/employee_tasks/finish/<int:id>', methods=['POST'])
-@login_required
-def finish_task(id):
-    connection = get_db_connection()
-    
-    if connection:
-        try:
-            cursor = connection.cursor()
-            cursor.execute("""
-                UPDATE employee_tasks 
-                SET status = 'Completed', actual_finish_time = CURRENT_TIMESTAMP 
-                WHERE id = %s AND user_id = %s
-            """, (id, session['user_id']))
-            connection.commit()
-            cursor.close()
-            flash('Task completed successfully!', 'success')
-        except Exception as e:
-            print(f"Database error: {e}")
-            flash('Error finishing task', 'error')
-        finally:
-            release_db_connection(connection)
-    
-    return redirect(url_for('employee_tasks'))
-
-@app.route('/employee_tasks/delete_task/<int:id>', methods=['POST'])
-@admin_required
-def delete_task(id):
-    connection = get_db_connection()
-    
-    if connection:
-        try:
-            cursor = connection.cursor()
-            cursor.execute("DELETE FROM employee_tasks WHERE id = %s AND user_id = %s", (id, session['user_id']))
-            connection.commit()
-            cursor.close()
-            flash('Task deleted successfully!', 'success')
-        except Exception as e:
-            print(f"Database error: {e}")
-            flash('Error deleting task', 'error')
-        finally:
-            release_db_connection(connection)
-    
-    return redirect(url_for('employee_tasks'))
-
 
 @app.route('/help')
 @login_required
@@ -922,51 +653,31 @@ def help():
 @login_required
 def reports():
     connection = get_db_connection()
-    
-    # Initialize all report data
-    production = {
-        'total_plants': 0,
-        'active_plants': 0,
-        'total_harvest': 0,
-        'avg_harvest_per_plant': 0
-    }
-    
-    financial = {
-        'total_sales': 0,
-        'total_operations_cost': 0,
-        'net_income': 0,
-        'pending_payments': 0
-    }
-    
-    quality_distribution = []
-    operations_summary = []
-    field_performance = []
-    employee_summary = []
-    monthly_sales = []
-    inventory = {'total_items': 0, 'low_stock': 0}
+    user_id = session['user_id']
+    production = {'total_plants': 0, 'active_plants': 0, 'total_harvest': 0, 'avg_harvest_per_plant': 0}
+    financial = {'total_sales': 0, 'total_operations_cost': 0, 'net_income': 0, 'pending_payments': 0}
+    quality_distribution = []; operations_summary = []; field_performance = []
+    employee_summary = []; monthly_sales = []; inventory = {'total_items': 0, 'low_stock': 0}
     low_stock_items = []
     
     if connection:
         try:
             cursor = connection.cursor(cursor_factory=extras.RealDictCursor)
-            
-            # Production Summary
-            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants")
+            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             production['total_plants'] = result['count'] if result else 0
             
-            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants WHERE status = 'Growing'")
+            cursor.execute("SELECT COUNT(*) as count FROM tomato_plants WHERE status = 'Growing' AND user_id = %s", (user_id,))
             result = cursor.fetchone()
             production['active_plants'] = result['count'] if result else 0
             
-            cursor.execute("SELECT COALESCE(SUM(quantity), 0) as total FROM harvest WHERE unit = 'kg'")
+            cursor.execute("SELECT COALESCE(SUM(quantity), 0) as total FROM harvest WHERE unit = 'kg' AND user_id = %s", (user_id,))
             result = cursor.fetchone()
             production['total_harvest'] = float(result['total']) if result else 0
             
             if production['total_plants'] > 0:
                 production['avg_harvest_per_plant'] = production['total_harvest'] / production['total_plants']
             
-            # Financial Summary
             cursor.execute("SELECT COALESCE(SUM(total_amount), 0) as total FROM sales WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             financial['total_sales'] = float(result['total']) if result else 0
@@ -981,70 +692,37 @@ def reports():
             result = cursor.fetchone()
             financial['pending_payments'] = float(result['total']) if result else 0
             
-            # Quality Distribution
             cursor.execute("""
-                SELECT quality_grade, 
-                       SUM(quantity) as total_quantity,
+                SELECT quality_grade, SUM(quantity) as total_quantity,
                        (SUM(quantity) * 100.0 / NULLIF((SELECT SUM(quantity) FROM harvest WHERE unit = 'kg' AND user_id = %s), 0)) as percentage
-                FROM harvest 
-                WHERE unit = 'kg' AND user_id = %s
-                GROUP BY quality_grade
-                ORDER BY total_quantity DESC
+                FROM harvest WHERE unit = 'kg' AND user_id = %s
+                GROUP BY quality_grade ORDER BY total_quantity DESC
             """, (user_id, user_id))
             quality_distribution = cursor.fetchall()
             
-            # Operations Summary
             cursor.execute("""
-                SELECT operation_type, 
-                       COUNT(*) as count,
-                       COALESCE(SUM(cost), 0) as total_cost
-                FROM operations
-                WHERE user_id = %s
-                GROUP BY operation_type
-                ORDER BY count DESC
+                SELECT operation_type, COUNT(*) as count, COALESCE(SUM(cost), 0) as total_cost
+                FROM operations WHERE user_id = %s
+                GROUP BY operation_type ORDER BY count DESC
             """, (user_id,))
             operations_summary = cursor.fetchall()
             
-            # Field Performance
             cursor.execute("""
-                SELECT p.field_location,
-                       COUNT(p.id) as plant_count,
-                       COALESCE(SUM(h.quantity), 0) as total_harvest
+                SELECT p.field_location, COUNT(p.id) as plant_count, COALESCE(SUM(h.quantity), 0) as total_harvest
                 FROM tomato_plants p
                 LEFT JOIN harvest h ON p.id = h.plant_id AND h.unit = 'kg' AND h.user_id = %s
                 WHERE p.user_id = %s AND p.field_location IS NOT NULL AND p.field_location != ''
-                GROUP BY p.field_location
-                ORDER BY total_harvest DESC
+                GROUP BY p.field_location ORDER BY total_harvest DESC
             """, (user_id, user_id))
             field_performance = cursor.fetchall()
             
-            # Employee Summary
             cursor.execute("""
-                SELECT employee_number,
-                       COUNT(*) as total_tasks,
-                       SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) as completed,
-                       SUM(CASE WHEN status = 'In Progress' THEN 1 ELSE 0 END) as in_progress,
-                       SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) as pending
-                FROM employee_tasks
-                WHERE user_id = %s
-                GROUP BY employee_number
-                ORDER BY employee_number
-            """, (user_id,))
-            employee_summary = cursor.fetchall()
-            
-            # Monthly Sales Trend
-            cursor.execute("""
-                SELECT TO_CHAR(sale_date, 'YYYY-MM') as month,
-                       SUM(total_amount) as total_sales,
-                       SUM(quantity) as total_quantity
-                FROM sales
-                WHERE user_id = %s AND sale_date >= CURRENT_DATE - INTERVAL '6 months'
-                GROUP BY TO_CHAR(sale_date, 'YYYY-MM')
-                ORDER BY month DESC
+                SELECT TO_CHAR(sale_date, 'YYYY-MM') as month, SUM(total_amount) as total_sales, SUM(quantity) as total_quantity
+                FROM sales WHERE user_id = %s AND sale_date >= CURRENT_DATE - INTERVAL '6 months'
+                GROUP BY TO_CHAR(sale_date, 'YYYY-MM') ORDER BY month DESC
             """, (user_id,))
             monthly_sales = cursor.fetchall()
             
-            # Inventory Status
             cursor.execute("SELECT COUNT(*) as count FROM inventory WHERE user_id = %s", (user_id,))
             result = cursor.fetchone()
             inventory['total_items'] = result['count'] if result else 0
@@ -1055,8 +733,7 @@ def reports():
             
             cursor.execute("""
                 SELECT item_name, quantity, unit, min_quantity
-                FROM inventory
-                WHERE user_id = %s AND quantity <= min_quantity
+                FROM inventory WHERE user_id = %s AND quantity <= min_quantity
                 ORDER BY (quantity - min_quantity)
             """, (user_id,))
             low_stock_items = cursor.fetchall()
@@ -1068,21 +745,12 @@ def reports():
         finally:
             release_db_connection(connection)
     
-    return render_template('reports.html',
-                         production=production,
-                         financial=financial,
-                         quality_distribution=quality_distribution,
-                         operations_summary=operations_summary,
-                         field_performance=field_performance,
-                         employee_summary=employee_summary,
-                         monthly_sales=monthly_sales,
-                         inventory=inventory,
-                         low_stock_items=low_stock_items)
+    return render_template('reports.html', production=production, financial=financial,
+                         quality_distribution=quality_distribution, operations_summary=operations_summary,
+                         field_performance=field_performance, monthly_sales=monthly_sales,
+                         inventory=inventory, low_stock_items=low_stock_items)
 
 if __name__ == '__main__':
-    print("Initializing connection pool...")
     init_pool()
-    print("Initializing database...")
     init_db()
-    print("Starting Flask server on http://0.0.0.0:5000")
     app.run(host='0.0.0.0', port=5000, debug=True)

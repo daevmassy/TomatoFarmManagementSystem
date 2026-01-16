@@ -5,7 +5,6 @@
 {% block content %}
 <h2>⚙️ Farm Operations Management</h2>
 
-{% if session.get('user_type') == 'admin' %}
 <form method="POST" action="/operations/add">
     <div class="form-row">
         <div class="form-group">
@@ -43,20 +42,8 @@
             </select>
         </div>
         <div class="form-group">
-            <label for="performed_by">Performed By *</label>
-            <select id="performed_by" name="performed_by" required>
-                <option value="">Select Employee</option>
-                <option value="Employee 1">Employee 1</option>
-                <option value="Employee 2">Employee 2</option>
-                <option value="Employee 3">Employee 3</option>
-                <option value="Employee 4">Employee 4</option>
-                <option value="Employee 5">Employee 5</option>
-                <option value="Employee 6">Employee 6</option>
-                <option value="Employee 7">Employee 7</option>
-                <option value="Employee 8">Employee 8</option>
-                <option value="Employee 9">Employee 9</option>
-                <option value="Employee 10">Employee 10</option>
-            </select>
+            <label for="performed_by">Performed By</label>
+            <input type="text" id="performed_by" name="performed_by" placeholder="Person performing operation">
         </div>
     </div>
     
@@ -78,11 +65,6 @@
     
     <button type="submit" class="btn">Record Operation</button>
 </form>
-{% else %}
-<div style="padding: 20px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 5px; margin-bottom: 20px;">
-    <p><strong>ℹ️ Employee Access:</strong> You are viewing in read-only mode. Admin access is required to add or modify operations records.</p>
-</div>
-{% endif %}
 
 <h2 style="margin-top: 40px;">📋 Operations History</h2>
 <table>
@@ -107,13 +89,9 @@
             <td>${{ op.cost }}</td>
             <td>{{ op.performed_by or 'N/A' }}</td>
             <td>
-                {% if session.get('user_type') == 'admin' %}
                 <form method="POST" action="/operations/delete/{{ op.id }}" style="display: inline;">
                     <button type="submit" class="btn-delete" onclick="return confirm('Delete this record?')">Delete</button>
                 </form>
-                {% else %}
-                <span style="color: #999;">View Only</span>
-                {% endif %}
             </td>
         </tr>
         {% else %}
